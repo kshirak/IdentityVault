@@ -31,3 +31,13 @@ class AccessLog(db.Model):
     app_id = db.Column(db.Integer)
     action = db.Column(db.String(50))
     timestamp = db.Column(db.DateTime)
+
+class FinancialProfile(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer)
+
+    income = db.Column(db.Integer)
+    credit_score = db.Column(db.Integer)
+    monthly_spending = db.Column(db.Integer)
+
+    risk_level = db.Column(db.String(20))

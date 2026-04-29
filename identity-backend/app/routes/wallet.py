@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify
-from app.models import User, Identity, Consent, Application, AccessLog
+from app.models import User, Identity, Consent, Application, AccessLog, FinancialProfile
 from app import db
 from datetime import datetime
 
@@ -44,12 +44,14 @@ def create_consent():
 # 🔹 Use Identity (Bank side)
 @wallet_bp.route("/use-identity", methods=["POST"])
 def use_identity():
-    data = request.json
+    data = request.get_json(force=True)
 
     identity = Identity.query.filter_by(user_id=data["user_id"]).first()
 
     if not identity:
         return jsonify({"error": "Identity not found"}), 404
+
+    financial = FinancialProfile.query.filter_by(user_id=data["user_id"]).first()
 
     log = AccessLog(
         user_id=data["user_id"],
@@ -62,6 +64,48 @@ def use_identity():
     db.session.commit()
 
     return jsonify({
-        "message": "KYC completed using existing identity",
-        "hash": identity.hash_id
+        "message": "KYC + Financial verified",
+        "hash": identity.hash_id,
+        "credit_score": financial.credit_score if financial else None,
+        "risk_level": financial.risk_level if financial else None
     })
+
+@wallet_bp.route("/financial", methods=["POST"])
+def create_financial():
+    # 🔥 safer way to read JSON
+    data = request.get_json(force=True)
+
+    if not data:
+        return {"error": "Invalid or missing JSON"}, 400
+
+    user_id = data.get("user_id")
+    income = data.get("income")
+    credit_score = data.get("credit_score")
+    monthly_spending = data.get("monthly_spending")
+
+    if not all([user_id, income, credit_score, monthly_spending]):
+        return {"error": "Missing fields"}, 400
+
+    # Risk logic
+    if credit_score > 700:
+        risk = "Low"
+    elif credit_score > 500:
+        risk = "Medium"
+    else:
+        risk = "High"
+
+    profile = FinancialProfile(
+        user_id=user_id,
+        income=income,
+        credit_score=credit_score,
+        monthly_spending=monthly_spending,
+        risk_level=risk
+    )
+
+    db.session.add(profile)
+    db.session.commit()
+
+    return {
+        "message": "Financial profile created",
+        "risk": risk
+    }
